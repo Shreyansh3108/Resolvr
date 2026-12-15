@@ -5,7 +5,7 @@
 
 <!-- Animated Typing Tagline -->
 <a href="https://resolvr-zeta.vercel.app/">
-  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=18&duration=3000&pause=1000&color=4F46E5&center=true&vCenter=true&width=700&lines=Upload+internal+docs+%26+embed+an+AI+support+widget;Multi-tenant+RAG+with+Cohere%2C+Qdrant+%26+Gemini+(%3C2s);Confidence-gated+replies+%2B+PostgreSQL+human+handoff" alt="Resolvr Typing Tagline" />
+  <img src="https://readme-typing-svg.demolab.com?font=Inter&weight=600&size=18&duration=3000&pause=1000&color=4F46E5&center=true&vCenter=true&width=720&lines=Upload+internal+docs+%26+embed+an+AI+support+widget;Multi-tenant+RAG+with+Cohere%2C+Qdrant+%26+Gemini+(%3C2s);Confidence-gated+replies+%2B+PostgreSQL+human+handoff" alt="Resolvr Typing Tagline" />
 </a>
 
 <br />
@@ -17,28 +17,29 @@
 
 <br />
 
-<!-- Tech Stack Pills -->
+<!-- Balanced 2-Row Tech Stack Pills -->
 ![Next.js 16](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Express.js](https://img.shields.io/badge/Express.js-000000?style=flat-square&logo=express&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+<br />
 ![Neon PostgreSQL](https://img.shields.io/badge/Neon_PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![Prisma v5.22](https://img.shields.io/badge/Prisma_v5.22-2D3748?style=flat-square&logo=prisma&logoColor=white)
 ![Qdrant](https://img.shields.io/badge/Qdrant_Vector_DB-DC244C?style=flat-square&logo=qdrant&logoColor=white)
 ![Cohere](https://img.shields.io/badge/Cohere_Embeddings-39594D?style=flat-square)
 ![Gemini API](https://img.shields.io/badge/Gemini_API-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 
-<br />
+<br /><br />
 
 <!-- Quick Navigation -->
 [Live Demo](https://resolvr-zeta.vercel.app/) •
+[Triage Demo](#grounded-vs-out-of-scope-behavior) •
 [Capabilities](#core-capabilities) •
 [Architecture](#system-architecture) •
 [How It Works](#how-it-works) •
 [Database Schema](#multi-tenant-database-schema) •
 [Routes](#application-routes) •
-[Engineering Notes](#engineering-decisions--fixes) •
 [Local Setup](#local-development-setup)
 
 <br />
@@ -65,8 +66,8 @@
 ## Visual Showcase
 
 <!--
-  Tip: Add a short screen recording GIF (`docs/demo.gif`) or PNGs inside a `docs/` folder
-  at the root of your repo, then replace the italic placeholders with:
+  Tip: Drop your PNGs or a short `docs/demo.gif` into a `docs/` folder at the repo root,
+  then replace the italic placeholders with:
   <img src="docs/landing.png" width="100%" alt="Landing Page" />
 -->
 
@@ -84,13 +85,19 @@
 
 ## Grounded vs. Out-of-Scope Behavior
 
-Resolvr evaluates vector similarity before generating a response. Here is how the retrieval engine handles real queries tested against an uploaded support manual:
+Resolvr scores vector similarity before generating a response. Watch how the triage gate routes real support queries tested against an uploaded hosting manual:
 
-| Mode | Customer Query | Engine Behavior | Result |
-| :--- | :--- | :--- | :--- |
-| ![Ground Truth](https://img.shields.io/badge/GROUND_TRUTH-10B981?style=flat-square) | *"What is the Starter Plan storage limit?"* | Matches doc chunk in Qdrant (e.g., confidence `0.842`) | Returns grounded answer in `< 2s`: *"50GB of NVMe SSD storage with up to 5 Gbps mitigation..."* |
-| ![Ground Truth](https://img.shields.io/badge/GROUND_TRUTH-10B981?style=flat-square) | *"What log file should I check for a 504 timeout?"* | Retrieves technical troubleshooting section | Returns exact path: `/var/log/nginx/error.log` |
-| ![Handoff](https://img.shields.io/badge/OUT_OF_SCOPE-F59E0B?style=flat-square) | *"Can you give me a custom 60% discount?"* | Fails retrieval confidence threshold | Stops guessing, triggers human handoff fallback, and logs full thread to PostgreSQL |
+<div align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=14&duration=2600&pause=1600&color=34D399&background=0F172A&center=true&vCenter=true&width=780&height=52&lines=%3E+Q%3A+%22Starter+Plan+storage+limit%3F%22+%E2%86%92+%5B0.842%5D+50GB+NVMe+SSD+(%3C2s);%3E+Q%3A+%22504+Gateway+Timeout+log%3F%22+%E2%86%92+%5B0.910%5D+%2Fvar%2Flog%2Fnginx%2Ferror.log;%3E+Q%3A+%22Give+me+a+60%25+discount%3F%22+%E2%86%92+%5B0.214%5D+OUT-OF-SCOPE+%E2%86%92+Human+Handoff" alt="Live Triage Terminal Simulation" />
+</div>
+
+<br />
+
+| Mode | Confidence | Customer Query | Engine Behavior | Result |
+| :--- | :---: | :--- | :--- | :--- |
+| ![Ground Truth](https://img.shields.io/badge/GROUND_TRUTH-10B981?style=flat-square) | ![0.842](https://img.shields.io/badge/0.842-PASS-10B981?style=flat-square) | *"What is the Starter Plan storage limit?"* | Matches exact doc chunk in Qdrant | Returns grounded reply in `< 2s`: *"50GB of NVMe SSD storage with up to 5 Gbps mitigation..."* |
+| ![Ground Truth](https://img.shields.io/badge/GROUND_TRUTH-10B981?style=flat-square) | ![0.910](https://img.shields.io/badge/0.910-PASS-10B981?style=flat-square) | *"What log file should I check for a 504 timeout?"* | Retrieves troubleshooting section | Returns exact file path: `/var/log/nginx/error.log` |
+| ![Handoff](https://img.shields.io/badge/OUT_OF_SCOPE-F59E0B?style=flat-square) | ![0.214](https://img.shields.io/badge/0.214-FLAG-F59E0B?style=flat-square) | *"Can you give me a custom 60% discount?"* | Fails confidence threshold | Stops guessing, triggers human handoff, and logs full thread to PostgreSQL |
 
 <details>
 <summary><strong>Inspect Sample Grounded vs. Escalation Response Payloads</strong></summary>
@@ -148,22 +155,29 @@ Resolvr evaluates vector similarity before generating a response. Here is how th
 
 ## System Architecture
 
+<div align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=13&duration=2800&pause=1400&color=4F46E5&background=EEF2FF&center=true&vCenter=true&width=760&height=42&lines=INGEST%3A+PDF+Upload+%E2%86%92+Chunker+%E2%86%92+Cohere+Embeddings+%E2%86%92+Qdrant+(tenantId);QUERY%3A+Widget+%E2%86%92+Express+RAG+%E2%86%92+Confidence+Gate+%E2%86%92+Gemini+or+Handoff;TELEMETRY%3A+Every+ChatSession+%26+Message+synced+to+Neon+PostgreSQL" alt="Resolvr Pipeline Ticker" />
+</div>
+
+<br />
+
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#EEF2FF', 'primaryTextColor': '#0F172A', 'primaryBorderColor': '#6366F1', 'lineColor': '#64748B', 'clusterBkg': '#F8FAFC', 'clusterBorder': '#CBD5E1', 'fontSize': '14px'}}}%%
+%%{init: {'theme': 'base', 'flowchart': {'curve': 'basis', 'nodeSpacing': 28, 'rankSpacing': 52}, 'themeVariables': {'primaryColor': '#EEF2FF', 'primaryTextColor': '#0F172A', 'primaryBorderColor': '#6366F1', 'lineColor': '#64748B', 'clusterBkg': '#F8FAFC', 'clusterBorder': '#CBD5E1', 'fontSize': '13px'}}}%%
 flowchart LR
-    subgraph CLIENT["1. Frontend & Widget (Vercel)"]
+    subgraph FE["1. Frontend & Widget · Vercel"]
         direction TB
-        W["Embeddable Widget"]
-        UI["Next.js 16 App<br/>Workspace & /admin"]
+        UP["Next.js Workspace<br/>PDF Upload"]
+        WD["Widget & Sandbox<br/>Chat Interface"]
+        AD["Super Admin<br/>/admin Telemetry"]
     end
 
-    subgraph BACKEND["2. Express RAG Service"]
+    subgraph BE["2. Express RAG Service"]
         direction TB
         ING["PDF Parser &<br/>Text Chunker"]
         RAG["RAG Query &<br/>Confidence Engine"]
     end
 
-    subgraph INFRA["3. AI & Data Layer"]
+    subgraph AI["3. AI & Data Layer"]
         direction TB
         COH["Cohere API<br/>Embeddings"]
         QDR["Qdrant Cloud<br/>Tenant Vectors"]
@@ -171,17 +185,23 @@ flowchart LR
         DB[("Neon PostgreSQL<br/>Prisma v5.22")]
     end
 
-    UI -->|"Upload PDF"| ING
-    W & UI -->|"Chat Query"| RAG
+    UP -->|"Upload PDF"| ING
     ING --> COH --> QDR
-    RAG --> QDR
-    RAG --> GEM
-    RAG & UI -->|"Sessions & Logs"| DB
+    WD -->|"Chat Query"| RAG
+    RAG -->|"Tenant Search"| QDR
+    RAG -->|"Grounded Context"| GEM
+    RAG -->|"Log Turns"| DB
+    AD -->|"Live Queries"| DB
 
-    style DB fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
-    style GEM fill:#F3E8FF,stroke:#7C3AED,color:#4C1D95
-    style QDR fill:#FFE4E6,stroke:#E11D48,color:#881337
+    style UP fill:#EEF2FF,stroke:#4F46E5,color:#1E1B4B
+    style WD fill:#EEF2FF,stroke:#4F46E5,color:#1E1B4B
+    style AD fill:#EEF2FF,stroke:#4F46E5,color:#1E1B4B
+    style ING fill:#F1F5F9,stroke:#475569,color:#0F172A
+    style RAG fill:#F1F5F9,stroke:#475569,color:#0F172A
     style COH fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    style QDR fill:#FFE4E6,stroke:#E11D48,color:#881337
+    style GEM fill:#F3E8FF,stroke:#7C3AED,color:#4C1D95
+    style DB fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
 ```
 
 ---
@@ -189,7 +209,7 @@ flowchart LR
 ## How It Works
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': { 'actorBkg': '#EEF2FF', 'actorBorder': '#4F46E5', 'actorTextColor': '#0F172A', 'signalColor': '#475569', 'activationBkgColor': '#E0E7FF', 'labelBoxBkgColor': '#F8FAFC', 'labelBoxBorderColor': '#CBD5E1'}}}%%
+%%{init: {'theme': 'base', 'sequence': {'mirrorActors': false, 'actorMargin': 45, 'messageMargin': 32}, 'themeVariables': {'actorBkg': '#EEF2FF', 'actorBorder': '#4F46E5', 'actorTextColor': '#0F172A', 'signalColor': '#475569', 'activationBkgColor': '#E0E7FF', 'activationBorderColor': '#4F46E5', 'labelBoxBkgColor': '#F8FAFC', 'labelBoxBorderColor': '#CBD5E1'}}}%%
 sequenceDiagram
     autonumber
     participant W as Widget / Sandbox
@@ -198,20 +218,25 @@ sequenceDiagram
     participant G as Gemini API
     participant DB as Neon DB
 
-    W->>API: POST query (tenantId, sessionId)
+    W->>+API: POST query (tenantId, sessionId)
     API->>DB: Save user message
-    API->>V: Embed query & search (filter: tenantId)
-    V-->>API: Top-K chunks + similarity score
+    API->>+V: Embed query & search (filter: tenantId)
+    V-->>-API: Top-K chunks + similarity score
 
-    alt High Confidence
-        API->>G: Generate reply strictly from chunks
-        G-->>API: Grounded answer (< 2s)
-        API->>DB: Save assistant reply
-        API-->>W: Return answer + confidence score
+    alt High Retrieval Confidence
+        rect rgb(236, 253, 245)
+            API->>+G: Generate reply strictly from chunks
+            G-->>-API: Grounded answer (< 2s)
+            API->>DB: Save assistant reply
+            API-->>W: Return answer + confidence score
+        end
     else Low Confidence / Out-of-Scope
-        API->>DB: Flag session for human review
-        API-->>W: Lock auto-reply & trigger handoff
+        rect rgb(255, 251, 235)
+            API->>DB: Flag session for human handoff
+            API-->>W: Lock auto-reply & trigger handoff
+        end
     end
+    deactivate API
 ```
 
 ---
@@ -221,12 +246,12 @@ sequenceDiagram
 Both `resolvr-frontend` and `resolvr-backend` share a unified Prisma v5 schema against Neon PostgreSQL using UUID primary keys and cascade deletion rules:
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': { 'primaryColor': '#EEF2FF', 'primaryBorderColor': '#4F46E5', 'primaryTextColor': '#0F172A', 'lineColor': '#64748B'}}}%%
+%%{init: {'theme': 'base', 'er': {'entityPadding': 12}, 'themeVariables': {'primaryColor': '#EEF2FF', 'primaryBorderColor': '#4F46E5', 'primaryTextColor': '#0F172A', 'lineColor': '#64748B', 'attributeBackgroundColorOdd': '#FFFFFF', 'attributeBackgroundColorEven': '#F8FAFC'}}}%%
 erDiagram
     direction LR
-    Tenant ||--o{ User : owns
-    Tenant ||--o{ ChatSession : has
-    ChatSession ||--o{ Message : logs
+    Tenant ||--o{ User : "owns"
+    Tenant ||--o{ ChatSession : "has (cascade)"
+    ChatSession ||--o{ Message : "logs (cascade)"
 
     Tenant {
         uuid id PK
@@ -240,12 +265,12 @@ erDiagram
     }
     ChatSession {
         uuid id PK
-        uuid tenantId FK "Cascade"
+        uuid tenantId FK
         datetime createdAt
     }
     Message {
         uuid id PK
-        uuid sessionId FK "Cascade"
+        uuid sessionId FK
         string role
         string content
     }
@@ -414,6 +439,12 @@ Open `http://localhost:3000` for the app and `http://localhost:3000/admin` for t
 
 ## Roadmap
 
+<div align="center">
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=13&duration=2600&pause=1400&color=4F46E5&background=F8FAFC&center=true&vCenter=true&width=700&height=40&lines=STATUS%3A+Frontend+Live+on+Vercel+%E2%80%A2+4+of+8+Milestones+Shipped;UP+NEXT%3A+Render+Backend+Deploy+%E2%80%A2+Logout+Redirect+%E2%80%A2+Markdown+Bubbles" alt="Roadmap Status Ticker" />
+</div>
+
+<br />
+
 - [x] Multi-tenant PDF ingestion pipeline with Cohere embeddings and Qdrant filtering
 - [x] Live triage sandbox with confidence-gated Gemini responses
 - [x] Super Admin telemetry console connected to Neon PostgreSQL via Prisma v5
@@ -429,6 +460,6 @@ Open `http://localhost:3000` for the app and `http://localhost:3000/admin` for t
 
 Built by **[Shreyansh Dwivedi](https://github.com/Shreyansh3108)** • [Live Demo](https://resolvr-zeta.vercel.app/)
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:7C3AED,50:4F46E5,100:0F172A&height=100&section=footer" width="100%" alt="Footer Wave" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:7C3AED,50:4F46E5,100:0F172A&height=100&section=footer&animation=fadeIn" width="100%" alt="Footer Wave" />
 
 </div>
