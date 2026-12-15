@@ -1,154 +1,352 @@
-# Resolvr
+<div align="center">
 
-**Multi-tenant B2B AI customer support platform and embeddable chat widget.**
+# RESOLVR
 
-Resolvr lets companies upload their internal documentation (such as support manuals, refund policies, and troubleshooting guides) and embed an AI chat widget directly onto their websites. Customer questions are answered strictly from the company's uploaded docs. When a question falls outside the knowledge base or scores low on retrieval confidence, the agent stops guessing and flags the conversation for human handoff while keeping the full chat history stored in the dashboard.
+### Autonomous B2B Support Infrastructure & Embeddable AI Chat Widget
 
-**Live Demo:** [https://resolvr-zeta.vercel.app/](https://resolvr-zeta.vercel.app/)
+*Upload internal company documentation, test retrieval accuracy in a live sandbox, and deploy a tenant-isolated AI support widget that knows when to answer—and when to hand off to a human.*
+
+<br />
+
+[![Live Demo](https://img.shields.io/badge/LIVE_DEMO-resolvr--zeta.vercel.app-4F46E5?style=for-the-badge&logo=vercel&logoColor=white)](https://resolvr-zeta.vercel.app/)
+[![Repository](https://img.shields.io/badge/GITHUB-Shreyansh3108%2FResolvr-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/Shreyansh3108/Resolvr)
+[![Status](https://img.shields.io/badge/STATUS-LIVE_ON_VERCEL-10B981?style=for-the-badge)](https://resolvr-zeta.vercel.app/)
+
+<br />
+
+![Next.js](https://img.shields.io/badge/Next.js_16-000000?style=flat-square&logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=flat-square&logo=nodedotjs&logoColor=white)
+![Express.js](https://img.shields.io/badge/Express.js-000000?style=flat-square&logo=express&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/Neon_PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma_v5.22-2D3748?style=flat-square&logo=prisma&logoColor=white)
+![Qdrant](https://img.shields.io/badge/Qdrant_Vector_DB-DC244C?style=flat-square&logo=qdrant&logoColor=white)
+![Cohere](https://img.shields.io/badge/Cohere_Embeddings-39594D?style=flat-square)
+![Gemini](https://img.shields.io/badge/Gemini_API-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
+
+<br />
+
+[Live Demo](https://resolvr-zeta.vercel.app/) •
+[How It Works](#-how-it-works) •
+[Architecture](#-system-architecture) •
+[Data Model](#-multi-tenant-database-schema) •
+[Routes](#-application-routes) •
+[Engineering Notes](#-engineering-decisions--fixes) •
+[Local Setup](#-local-development-setup)
+
+</div>
 
 ---
 
-## What It Does
-
-Most generic chatbots either give vague answers or make things up when a customer asks a specific policy or technical question. Resolvr solves this by tying every response to a company's actual documentation:
-
-- **Upload internal docs:** Companies upload PDF manuals and support guides into their tenant workspace.
-- **Test in a live sandbox:** Teams can test real customer questions against the retrieval engine before putting the widget on their site.
-- **Answer with confidence checks:** Customer queries are matched against company-specific document chunks. If the match confidence is high, the widget replies with a grounded answer.
-- **Flag out-of-scope requests:** If the answer is not in the docs, the widget does not fabricate a response. It triggers a fallback state for human handoff, and the full conversation thread remains logged in PostgreSQL for review.
-- **Monitor across tenants:** A Super Admin console tracks active tenants, chat sessions, and message logs in real time.
+> [!IMPORTANT]
+> **Why Resolvr exists:** Standard AI chat widgets guess when they do not know an answer. In B2B support, a made-up refund policy or wrong server troubleshooting command breaks customer trust. Resolvr grounds every reply strictly in a company's uploaded PDFs, checks retrieval confidence, and flags out-of-scope conversations for human review with the full chat history logged in PostgreSQL.
 
 ---
 
-## How It Works
+## Visual Showcase
 
-### 1. Document Ingestion Pipeline
-1. A company uploads a PDF document (for example, a customer support manual) through the dashboard.
-2. The Express backend parses the PDF text and splits it into searchable chunks.
-3. Each chunk is converted into vector embeddings using the **Cohere API**.
-4. Vectors are stored in **Qdrant** with the company's `tenantId` attached as metadata so records stay strictly isolated per tenant.
+<!--
+  Drop your screenshots into a `docs/` folder at the repo root and uncomment the <img> tags below
+  to activate the 2-column visual showcase on GitHub.
+-->
 
-### 2. Query Resolution & Escalation Flow
-1. A customer asks a question through the embeddable widget or the dashboard sandbox.
-2. The backend embeds the query with **Cohere** and runs a tenant-filtered vector similarity search in **Qdrant**.
-3. The top matching chunks and their similarity scores are evaluated:
-   - **High confidence:** The chunks are passed to the **Gemini API** to generate a direct, grounded answer in under 2 seconds.
-   - **Low confidence / Out-of-scope:** The agent avoids hallucinating and triggers the human handoff fallback.
-4. Every conversation (`ChatSession`) and individual turn (`Message`) is written to **Neon PostgreSQL** via Prisma so support teams and admins can inspect the full thread.
+| Public Landing & Interactive Widget Preview | Sandbox Triage & Grounded Retrieval |
+| :---: | :---: |
+| *Add `docs/landing.png` here* | *Add `docs/sandbox.png` here* |
+| **Live hero preview with Ground Truth vs. Out-of-Scope modes** | **Real-time Q&A testing against uploaded PDF manuals** |
+
+| Client Workspace Dashboard | Super Admin Telemetry Console (`/admin`) |
+| :---: | :---: |
+| *Add `docs/dashboard.png` here* | *Add `docs/admin.png` here* |
+| **Document ingestion, sandbox testing, and widget embed setup** | **Cross-tenant overview of active companies & live chat logs** |
+
+---
+
+## Grounded vs. Out-of-Scope Behavior
+
+Resolvr evaluates vector similarity before generating a response. Here is how the retrieval engine handles two different customer queries against a company support manual:
+
+| Mode | Customer Query | Engine Behavior | Result |
+| :--- | :--- | :--- | :--- |
+| **Ground Truth** | *"What is the Starter Plan storage limit?"* | Matches exact doc chunk in Qdrant (e.g., confidence `0.842`) | Returns grounded answer in `< 2s`: *"50GB of NVMe SSD storage with up to 5 Gbps mitigation..."* |
+| **Ground Truth** | *"What log file should I check for a 504 timeout?"* | Retrieves technical troubleshooting section | Returns exact path: `/var/log/nginx/error.log` |
+| **Out-of-Scope** | *"Can you give me a custom 60% discount?"* | Fails retrieval confidence threshold | Stops guessing, triggers human handoff fallback, and logs the full thread to PostgreSQL |
+
+---
+
+## Core Capabilities
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Multi-Tenant Knowledge Base</h3>
+      Companies upload internal PDFs (support manuals, SLA docs, refund policies). Text is parsed, chunked, embedded with Cohere, and indexed in Qdrant with strict <code>tenantId</code> filtering so data never leaks across organizations.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Confidence-Gated RAG Pipeline</h3>
+      Every query is matched against the tenant's vector namespace first. Gemini only responds when relevant ground-truth context exists, preventing hallucinations and delivering answers in under 2 seconds.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Live Triage Sandbox & Widget</h3>
+      Teams can verify answers against their own uploaded manuals in the dashboard sandbox before embedding the widget on their production website.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Super Admin Telemetry Console</h3>
+      A dedicated <code>/admin</code> dashboard powered by Next.js 16 and Prisma reads live Neon PostgreSQL tables to inspect registered tenants, active sessions, and full conversation transcripts.
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## System Architecture
 
-Resolvr is structured as a monorepo with a Next.js frontend and a Node.js/Express RAG backend sharing the same Neon PostgreSQL schema.
+GitHub renders the interactive diagram below—use the pan and zoom controls in the corner to inspect the data flow across the monorepo.
 
-```text
-                        ┌────────────────────────────────────┐
-                        │      Customer Website / Browser    │
-                        │    (Embeddable Resolvr Widget &    │
-                        │      Client / Admin Dashboards)    │
-                        └─────────────────┬──────────────────┘
-                                          │
-                                          ▼
-                        ┌────────────────────────────────────┐
-                        │   resolvr-frontend (Next.js 16)    │
-                        │  • Public Pages & Auth (NextAuth)  │
-                        │  • Client Workspace & Sandbox UI   │
-                        │  • Super Admin Telemetry (/admin)  │
-                        │  • Prisma ORM v5 (Read/Write DB)   │
-                        └────────┬──────────────────┬────────┘
-                                 │                  │
-                         REST API│                  │Prisma Client
-                                 ▼                  │
-                 ┌───────────────────────────┐      │
-                 │ resolvr-backend (Express) │      │
-                 │ • PDF Parsing & Chunking  │      │
-                 │ • RAG Query & Scoring     │      │
-                 │ • Tenant-Scoped Retrieval │      │
-                 └──────┬──────┬──────┬──────┘      │
-                        │      │      │             │
-           ┌────────────┘      │      └────────┐    │
-           ▼                   ▼               ▼    ▼
-  ┌─────────────────┐ ┌────────────────┐ ┌──────────────────────┐
-  │ Cohere & Gemini │ │     Qdrant     │ │   Neon PostgreSQL    │
-  │  • Embeddings   │ │ Vector Storage │ │ • Tenant             │
-  │  • Grounded LLM │ │ (Filtered by   │ │ • User               │
-  │    Responses    │ │   tenantId)    │ │ • ChatSession        │
-  └─────────────────┘ └────────────────┘ │ • Message            │
-                                         └──────────────────────┘
+```mermaid
+flowchart TB
+    subgraph Client["Client Layer (Browser)"]
+        W["Embeddable Resolvr Widget"]
+        UI["Client Workspace & Super Admin UI"]
+    end
+
+    subgraph Frontend["resolvr-frontend · Next.js 16 (Vercel)"]
+        APP["App Router Pages & Layouts"]
+        AUTH["NextAuth Session Layer"]
+        ADMIN["Super Admin Console (/admin)"]
+        PRISMA_FE["Prisma Client v5.22"]
+    end
+
+    subgraph Backend["resolvr-backend · Node.js + Express"]
+        INGEST["PDF Parser & Text Chunker"]
+        RAG["RAG Query & Confidence Engine"]
+        PRISMA_BE["Prisma Client v5.22"]
+    end
+
+    subgraph Infra["AI & Data Infrastructure"]
+        COHERE["Cohere API<br/>(Text Embeddings)"]
+        QDRANT["Qdrant Cloud<br/>(Tenant-Filtered Vectors)"]
+        GEMINI["Google Gemini API<br/>(Grounded Generation)"]
+        NEON[("Neon PostgreSQL<br/>(Tenant, User, ChatSession, Message)")]
+    end
+
+    W -->|"Chat Query"| RAG
+    UI --> APP
+    APP --> AUTH
+    APP --> ADMIN
+    APP -->|"Upload PDF / Test Query"| INGEST
+    APP -->|"Sandbox Query"| RAG
+
+    INGEST -->|"Generate Embeddings"| COHERE
+    INGEST -->|"Upsert w/ tenantId"| QDRANT
+
+    RAG -->|"Embed Query"| COHERE
+    RAG -->|"Filtered Similarity Search"| QDRANT
+    RAG -->|"High-Confidence Context"| GEMINI
+    RAG -->|"Persist Session & Messages"| PRISMA_BE
+
+    ADMIN --> PRISMA_FE
+    PRISMA_FE --> NEON
+    PRISMA_BE --> NEON
 ```
 
 ---
 
-## Multi-Tenant Data Model
+## How It Works
 
-Both services stay in sync using Prisma v5 (`schema.prisma`) against Neon PostgreSQL. Every relational record is scoped by UUID and linked to a tenant:
+### Query Resolution & Human Handoff Flow
 
-- **`Tenant`**: Stores each onboarded company (`id`, `name`, `domain`, `createdAt`).
-- **`User`**: Company accounts linked via `tenantId` (`id`, `email`, `password`, `name`, `createdAt`).
-- **`ChatSession`**: Tracks every support conversation for a specific tenant (`id`, `tenantId`, `createdAt`). Cascade-deleted if a tenant is removed.
-- **`Message`**: Stores every user and assistant message inside a session (`id`, `sessionId`, `role`, `content`, `createdAt`) so full conversation histories remain available for review and human handoff.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant Widget as Resolvr Widget / Sandbox
+    participant API as Express RAG Backend
+    participant Cohere as Cohere Embeddings
+    participant Qdrant as Qdrant Vector DB
+    participant Gemini as Gemini API
+    participant DB as Neon PostgreSQL
+
+    Customer->>Widget: Submits support question
+    Widget->>API: POST query + tenantId + sessionId
+    API->>DB: Log user Message in ChatSession
+    API->>Cohere: Convert query into vector
+    Cohere-->>API: Query embedding
+    API->>Qdrant: Similarity search (filter: tenantId)
+    Qdrant-->>API: Top-K document chunks + scores
+
+    alt High Retrieval Confidence
+        API->>Gemini: Prompt with strict doc context
+        Gemini-->>API: Grounded answer (< 2s)
+        API->>DB: Save assistant response
+        API-->>Widget: Return answer + confidence score
+    else Low Confidence / Out-of-Scope
+        API->>DB: Log fallback escalation state
+        API-->>Widget: Lock auto-reply & flag for human handoff
+    end
+```
 
 ---
 
-## Tech Stack
+## Multi-Tenant Database Schema
 
-| Layer | Technologies |
-| :--- | :--- |
-| **Frontend** | Next.js 16 (App Router), React, TypeScript, Tailwind CSS, ShadCN UI, NextAuth |
-| **Backend** | Node.js, Express.js, TypeScript |
-| **AI & Retrieval** | Cohere (Embeddings), Qdrant (Vector Search), Google Gemini API (Response Generation) |
-| **Database & ORM** | Neon PostgreSQL, Prisma ORM (v5.22.0) |
-| **Deployment** | Vercel (Frontend), Render (Backend), Neon (Managed Postgres) |
+Both `resolvr-frontend` and `resolvr-backend` share a unified Prisma v5 schema against Neon PostgreSQL. All relational entities use UUID primary keys with cascade deletion rules to maintain strict tenant boundaries.
+
+```mermaid
+erDiagram
+    Tenant ||--o{ User : "owns"
+    Tenant ||--o{ ChatSession : "has"
+    ChatSession ||--o{ Message : "contains"
+
+    Tenant {
+        string id PK "UUID"
+        string name
+        string domain UK
+        datetime createdAt
+    }
+
+    User {
+        string id PK "UUID"
+        string email UK
+        string password
+        string name
+        string tenantId FK
+        datetime createdAt
+    }
+
+    ChatSession {
+        string id PK "UUID"
+        string tenantId FK "onDelete: Cascade"
+        datetime createdAt
+    }
+
+    Message {
+        string id PK "UUID"
+        string sessionId FK "onDelete: Cascade"
+        string role "user | assistant"
+        string content
+        datetime createdAt
+    }
+```
 
 ---
 
-## Repository Structure
+## Application Routes
+
+| Area | Route | Purpose |
+| :--- | :--- | :--- |
+| **Public** | `/` | Landing page with interactive Ground Truth / Out-of-Scope widget preview |
+| **Public** | `/workflow`, `/vision` | Product pipeline overview and technical approach |
+| **Client Workspace** | `/dashboard` | Tenant workspace home and summary telemetry |
+| **Client Workspace** | `/dashboard/knowledge` | Upload and manage company PDF documentation |
+| **Client Workspace** | `/dashboard/sandbox` | Live triage sandbox to test questions against the retrieval engine |
+| **Client Workspace** | `/dashboard/deploy` | Copy embeddable widget setup for external websites |
+| **Super Admin** | `/admin` | Live PostgreSQL overview of all onboarded tenants and session counts |
+| **Super Admin** | `/admin/tenant/[tenantId]` | Per-tenant drill-down showing users and full chat histories |
+| **Auth** | `/admin/login`, `/admin/register` | Account authentication flows |
+
+---
+
+## Tech Stack Overview
+
+| Category | Stack | Role in Resolvr |
+| :--- | :--- | :--- |
+| **Frontend** | Next.js 16 (App Router), React, TypeScript | Full-stack UI, server components, API routes |
+| **Styling & Auth** | Tailwind CSS, ShadCN UI, NextAuth | Responsive UI components and session protection |
+| **Backend** | Node.js, Express.js, TypeScript | PDF ingestion, chunking, RAG orchestration |
+| **Vector & LLM** | Cohere, Qdrant, Google Gemini API | Embeddings, tenant-filtered search, grounded generation |
+| **Database** | Neon PostgreSQL, Prisma ORM (`v5.22.0`) | Multi-tenant relational persistence & live admin telemetry |
+| **Hosting** | Vercel (Frontend), Render (Backend), Neon (DB) | Git-connected deployments & serverless Postgres |
+
+---
+
+## Engineering Decisions & Fixes
+
+<details>
+<summary><strong>1. Enforcing 100% Tenant Isolation Across Two Databases</strong></summary>
+
+<br />
+
+Multi-tenant AI apps can fail if either the relational layer or the vector store leaks cross-company context. Resolvr isolates tenants at both layers:
+- **PostgreSQL (Relational):** Every `User` and `ChatSession` requires a foreign key to `Tenant`, and every `Message` links to a `ChatSession` with `onDelete: Cascade`.
+- **Qdrant (Vector):** Document chunks are tagged with the owning `tenantId` at ingestion time, and every similarity search filters strictly by that tenant's payload ID.
+
+</details>
+
+<details>
+<summary><strong>2. Pinning Prisma to v5.22.0 Across the Monorepo</strong></summary>
+
+<br />
+
+Newer Prisma CLI versions (`v7+` / `v8 RC`) removed inline `url = env(...)` datasource configuration in `schema.prisma` and altered default CLI commands. Because the frontend and backend share the exact same Neon database and schema definition, both apps are pinned to `prisma@5.22.0` and `@prisma/client@5.22.0` so schema validation, client generation, and TypeScript types stay identical everywhere.
+
+</details>
+
+<details>
+<summary><strong>3. Fixing Vercel Build Prerendering (P2021) on Dynamic DB Pages</strong></summary>
+
+<br />
+
+During Next.js 16 production builds on Vercel, prerendering `/admin` queries `prisma.tenant.findMany()`. Two steps guarantee clean production builds:
+- Overriding the Vercel build command to `npx prisma generate && npm run build` so the Prisma client is always compiled before Turbopack runs.
+- Syncing tables to Neon via `npx prisma db push` before the initial build so `public.Tenant` and related tables exist when Next.js collects page data.
+
+</details>
+
+<details>
+<summary><strong>4. Repository Folder Structure</strong></summary>
 
 ```text
 Resolvr/
-├── resolvr-frontend/           # Next.js 16 application (deployed on Vercel)
+├── resolvr-frontend/              # Next.js 16 app (Vercel Root Directory)
 │   ├── prisma/
-│   │   └── schema.prisma       # Shared PostgreSQL schema (Prisma v5)
+│   │   └── schema.prisma          # Shared Neon schema (Prisma v5.22.0)
 │   └── src/
-│       └── app/
-│           ├── page.tsx        # Landing page with live widget preview
-│           ├── dashboard/      # Client workspace (Knowledge Base, Sandbox, Embed)
-│           ├── admin/          # Super Admin console & per-tenant telemetry
-│           └── api/            # Next.js API routes & auth handlers
+│       ├── app/
+│       │   ├── page.tsx           # Landing page & interactive widget demo
+│       │   ├── dashboard/         # Client workspace (knowledge, sandbox, deploy)
+│       │   ├── admin/             # Super Admin console & tenant drill-down
+│       │   └── api/               # Auth & server route handlers
+│       ├── components/            # Reusable UI & widget components
+│       └── lib/                   # Prisma client singleton & utilities
 │
-└── resolvr-backend/            # Node.js + Express RAG service
+└── resolvr-backend/               # Express RAG service
     ├── prisma/
-    │   ├── schema.prisma       # Backend schema & SQL migrations
-    │   └── migrations/
-    └── server.ts               # Express server, ingestion & RAG endpoints
+    │   ├── schema.prisma          # Backend schema definition
+    │   └── migrations/            # SQL migration history
+    └── server.ts                  # Express server, ingestion & RAG endpoints
 ```
+
+</details>
 
 ---
 
 ## Local Development Setup
 
+<details>
+<summary><strong>Click to expand full setup instructions & environment variables</strong></summary>
+
 ### Prerequisites
 - Node.js 18+
-- A **Neon PostgreSQL** database URL
-- API keys for **Google Gemini**, **Cohere**, and **Qdrant**
+- A **Neon PostgreSQL** database
+- API keys for **Google Gemini**, **Cohere**, and **Qdrant Cloud**
 
 ### 1. Clone the repository
-
 ```bash
 git clone [https://github.com/Shreyansh3108/Resolvr.git](https://github.com/Shreyansh3108/Resolvr.git)
 cd Resolvr
 ```
 
-### 2. Set up the Backend (`resolvr-backend`)
-
+### 2. Configure & run the Backend (`resolvr-backend`)
 ```bash
 cd resolvr-backend
 npm install
 ```
 
-Create a `.env` file inside `resolvr-backend/`:
-
+Create `resolvr-backend/.env`:
 ```env
 PORT=5000
 DATABASE_URL_NEON="your_neon_postgresql_connection_string"
@@ -159,53 +357,70 @@ QDRANT_PORT=443
 QDRANT_API_KEY="your_qdrant_api_key"
 ```
 
-Generate the Prisma client and start the backend server:
-
+Generate the Prisma client and start the backend:
 ```bash
 npx prisma generate
 npm run dev
 ```
 
-### 3. Set up the Frontend (`resolvr-frontend`)
-
-Open a second terminal from the repository root:
-
+### 3. Configure & run the Frontend (`resolvr-frontend`)
 ```bash
 cd resolvr-frontend
 npm install
 ```
 
-Create a `.env` file inside `resolvr-frontend/`:
-
+Create `resolvr-frontend/.env`:
 ```env
 DATABASE_URL="your_neon_postgresql_direct_url"
 DATABASE_URL_POOLED="your_neon_postgresql_pooled_url"
 ```
 
-Create a `.env.local` file inside `resolvr-frontend/`:
-
+Create `resolvr-frontend/.env.local`:
 ```env
 NEXTAUTH_URL="http://localhost:3000"
-NEXTAUTH_SECRET="your_auth_secret"
+NEXTAUTH_SECRET="your_nextauth_secret"
 ```
 
-Generate the Prisma client, sync the tables with Neon, and start the dev server:
-
+Generate the Prisma client, sync the database schema, and start the dev server:
 ```bash
 npx prisma generate
 npx prisma db push
 npm run dev
 ```
 
-Open `http://localhost:3000` for the main application and `http://localhost:3000/admin` for the Super Admin dashboard.
+Visit `http://localhost:3000` for the app and `http://localhost:3000/admin` for the Super Admin console.
+
+</details>
+
+<details>
+<summary><strong>Vercel Production Configuration Checklist</strong></summary>
+
+| Setting | Value |
+| :--- | :--- |
+| **Root Directory** | `resolvr-frontend` |
+| **Framework Preset** | `Next.js` |
+| **Build Command** | `npx prisma generate && npm run build` |
+| **Required Env Vars** | `DATABASE_URL`, `DATABASE_URL_POOLED`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET` |
+
+</details>
 
 ---
 
-## Deployment Configuration
+## Roadmap & Active Improvements
 
-- **Vercel (Frontend):**
-  - **Root Directory:** `resolvr-frontend`
-  - **Framework Preset:** `Next.js`
-  - **Build Command:** `npx prisma generate && npm run build`
-  - **Environment Variables:** `DATABASE_URL`, `DATABASE_URL_POOLED`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`
-- **Database Sync:** Both apps are pinned to **Prisma v5.22.0** so client generation and schema validation stay consistent across local development and production builds. Before the first production build, run `npx prisma db push` so the `Tenant`, `User`, `ChatSession`, and `Message` tables exist in Neon prior to Next.js prerendering.
+- [x] Multi-tenant PDF ingestion pipeline with Cohere embeddings and Qdrant filtering
+- [x] Live triage sandbox with confidence-gated Gemini responses
+- [x] Super Admin telemetry console connected to Neon PostgreSQL via Prisma v5
+- [x] Production frontend deployment on Vercel (`https://resolvr-zeta.vercel.app/`)
+- [ ] Deploy Express RAG backend to Render and wire production API base URL
+- [ ] Redirect post-logout sessions cleanly back to `/` or `/admin/login` instead of `404`
+- [ ] Render Markdown formatting cleanly inside widget chat bubbles (bolding, bullet lists, code paths)
+- [ ] Add webhook notification option for flagged human handoff sessions
+
+---
+
+<div align="center">
+
+Built by **[Shreyansh Dwivedi](https://github.com/Shreyansh3108)** • [Live App](https://resolvr-zeta.vercel.app/)
+
+</div>
